@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bonsai Catch</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;padding:0;background:#0a0f1a;color:#e6eef8;font-family:sans-serif;overflow:hidden}
+  canvas{display:block;background:linear-gradient(#071322,#0b1220);width:100vw;height:75vh;}
+  #ui{padding:8px;background:#111827;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;}
+  .stat{margin:4px 8px;}
+  button{background:#1e293b;color:white;border:none;padding:6px 10px;border-radius:6px;cursor:pointer}
+  button:hover{background:#334155}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui">
+  <div>
+    <span class="stat">Score: <span id="score">0</span></span>
+    <span class="stat">HP: <span id="hp">3</span></span>
+    <span class="stat">Growth: <span id="growth">0</span>%</span>
+    <span class="stat">Level: <span id="level">1</span></span>
+  </div>
+  <div>
+    <button id="speedBtn">+Speed (100)</button>
+    <button id="spawnBtn">Fewer Pests (150)</button>
+    <button id="restartBtn">Restart</button>
+  </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+function resize(){
+  canvas.width=window.innerWidth;
+  canvas.height=window.innerHeight*0.75;
+}
+resize();window.addEventListener("resize",resize);
+
+const scoreEl=document.getElementById("score");
+const hpEl=document.getElementById("hp");
+const growthEl=document.getElementById("growth");
+const levelEl=document.getElementById("level");
+const restartBtn=document.getElementById("restartBtn");
+const speedBtn=document.getElementById("speedBtn");
+const spawnBtn=document.getElementById("spawnBtn");
+
+let player,items,state,last,spawnTimer;
+function init(){
+  player={x:canvas.width/2,y:canvas.height-60,w:120,h:20,speed:300};
+  items=[];
+  state={score:0,hp:3,growth:0,level:1,speedMul:1,spawnMul:1,run:true};
+  last=performance.now();spawnTimer=0;
+}
+init();
+
+const keys={};
+window.addEventListener("keydown",e=>keys[e.key]=true);
+window.addEventListener("keyup",e=>keys[e.key]=false);
+let pointerX=null;
+canvas.addEventListener("pointerdown",e=>{
+  const rect=canvas.getBoundingClientRect();
+  pointerX=(e.clientX-rect.left);
+});
+canvas.addEventListener("pointermove",e=>{
+  if(e.buttons){const rect=canvas.getBoundingClientRect();
+  pointerX=(e.clientX-rect.left);}
+});
+window.addEventListener("pointerup",()=>pointerX=null);
+
+function spawn(){
+  const type=Math.random()<0.7?"good":"bad";
+  items.push({
+    type,
+    x:Math.random()*canvas.width,
+    y:-20,
+    vy:100+Math.random()*150+state.level*20,
+    size:20+Math.random()*10
+  });
+}
+
+function update(dt){
+  if(!state.run)return;
+  const speed=player.speed*state.speedMul;
+  if(keys["ArrowLeft"])player.x-=speed*dt;
+  if(keys["ArrowRight"])player.x+=speed*dt;
+  if(pointerX!==null){
+    const dx=pointerX-player.x;
+    player.x+=Math.sign(dx)*Math.min(Math.abs(dx),speed*dt*2);
+  }
+  player.x=Math.max(player.w/2,Math.min(canvas.width-player.w/2,player.x));
+
+  spawnTimer+=dt;
+  if(spawnTimer>1/state.spawnMul){spawn();spawnTimer=0;}
+
+  for(let i=items.length-1;i>=0;i--){
+    const it=items[i];
+    it.y+=it.vy*dt;
+    if(it.y>canvas.height+20){items.splice(i,1);continue;}
+    if(Math.abs(it.x-player.x)<player.w/2 && Math.abs(it.y-player.y)<20){
+      if(it.type==="good"){state.score+=10;state.growth=Math.min(100,state.growth+5);}
+      else{state.hp--;if(state.hp<0)state.hp=0;}
+      items.splice(i,1);
+    }
+  }
+
+  if(state.growth>=100){
+    state.level++;
+    state.growth=0;
+    state.score+=50;
+  }
+  if(state.hp<=0)state.run=false;
+
+  scoreEl.textContent=state.score;
+  hpEl.textContent=state.hp;
+  growthEl.textContent=Math.floor(state.growth);
+  levelEl.textContent=state.level;
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(const it of items){
+    ctx.beginPath();
+    ctx.arc(it.x,it.y,it.size/2,0,Math.PI*2);
+    ctx.fillStyle=it.type==="good"?"#f6c85f":"#ff6b6b";
+    ctx.fill();
+  }
+  ctx.fillStyle="#3b2e2a";
+  ctx.fillRect(player.x-player.w/2,player.y-player.h/2,player.w,player.h);
+
+  if(!state.run){
+    ctx.fillStyle="rgba(0,0,0,0.6)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#fff";
+    ctx.font="40px sans-serif";
+    ctx.textAlign="center";
+    ctx.fillText("Game Over",canvas.width/2,canvas.height/2);
+    ctx.font="18px sans-serif";
+    ctx.fillText("Press Restart to play again",canvas.width/2,canvas.height/2+40);
+    ctx.textAlign="left";
+  }
+}
+
+function loop(ts){
+  const dt=(ts-last)/1000;last=ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+restartBtn.onclick=()=>init();
+speedBtn.onclick=()=>{
+  if(state.score>=100){state.score-=100;state.speedMul+=0.2;}
+};
+spawnBtn.onclick=()=>{
+  if(state.score>=150){state.score-=150;state.spawnMul+=0.3;}
+};
+</script>
+</body>
+</html>
