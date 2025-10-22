@@ -118,8 +118,54 @@ function update(dt){
   levelEl.textContent=state.level;
 }
 
+function drawBonsai(level,growth){
+  const baseY=canvas.height-20;
+  const trunkHeight=60+level*15+growth*0.6;
+  const trunkWidth=12;
+  const x=canvas.width/2;
+  ctx.fillStyle="#5a3b27";
+  ctx.fillRect(x-trunkWidth/2,baseY-trunkHeight,trunkWidth,trunkHeight);
+  
+  // canopy
+  const leafCount=Math.min(5+level,15);
+  for(let i=0;i<leafCount;i++){
+    const angle=(i/leafCount)*Math.PI*2;
+    const radius=40+level*5+growth*0.3;
+    const lx=x+Math.cos(angle)*radius*0.6;
+    const ly=baseY-trunkHeight-Math.sin(angle)*radius*0.4;
+    const hue=100+level*10;
+    ctx.beginPath();
+    ctx.arc(lx,ly,15+Math.random()*5,0,Math.PI*2);
+    ctx.fillStyle=`hsl(${hue},60%,40%)`;
+    ctx.fill();
+  }
+
+  // pot
+  ctx.fillStyle="#654321";
+  ctx.fillRect(x-40,baseY,80,15);
+  ctx.beginPath();
+  ctx.moveTo(x-50,baseY);
+  ctx.lineTo(x+50,baseY);
+  ctx.lineTo(x+40,baseY+20);
+  ctx.lineTo(x-40,baseY+20);
+  ctx.closePath();
+  ctx.fillStyle="#3a2517";
+  ctx.fill();
+}
+
 function draw(){
   ctx.clearRect(0,0,canvas.width,canvas.height);
+  
+  // background stars
+  ctx.fillStyle="#0d1520";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for(let i=0;i<20;i++){
+    ctx.fillStyle="#ffffff20";
+    ctx.fillRect(Math.random()*canvas.width,Math.random()*canvas.height,1,1);
+  }
+
+  drawBonsai(state.level,state.growth);
+
   for(const it of items){
     ctx.beginPath();
     ctx.arc(it.x,it.y,it.size/2,0,Math.PI*2);
